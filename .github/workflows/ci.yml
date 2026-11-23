@@ -35,25 +35,47 @@ jobs:
       - run: python -m pytest -c tests/pytest.ini --rootdir tests tests
 
   hermes:
-    name: hermes validate (Hermes Agent 0.21.5)
+    name: hermes validate (${{ matrix.name }})
     runs-on: ubuntu-latest
-    env:
-      HERMES_REF: v2026.9.24
+    # Hermes main changes every day: a failure there is a warning to look at, not a red build.
+    continue-on-error: ${{ matrix.upstream }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Hermes (requires_hermes in plugin.yaml).
+          - name: Hermes Agent 0.21.5
+            ref: v2026.9.24
+            deps: ""
+            upstream: false
+          # The latest release.
+          - name: Hermes Agent 0.23.3
+            ref: v0.23.3
+            deps: "--install-deps"
+            upstream: false
+          - name: hermes-agent main
+            ref: main
+            deps: "--install-deps"
+            upstream: true
     steps:
       - uses: actions/checkout@v7
         with:
           path: plugin
       - uses: astral-sh/setup-uv@v7
       - name: Install Hermes Agent
+        env:
+          HERMES_REF: ${{ matrix.ref }}
         run: |
-          git clone --depth 1 --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent.git hermes
+          # Whole history and tags, file contents on demand, as the plugin catalog CI checks out Hermes:
+          # newer Hermes reads its own version from the release tags and reports "unknown" in a shallow clone.
+          git clone --filter=blob:none --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent.git hermes
           uv venv --python 3.14 .venv
           uv pip install --python .venv -e ./hermes
       - name: Validate like the plugin catalog
         working-directory: plugin
         env:
           HERMES_HOME: ${{ runner.temp }}/hermes-home
-        run: ../.venv/bin/hermes plugins validate .
+        run: ../.venv/bin/hermes plugins validate . ${{ matrix.deps }}
       - name: Check runtime contracts
         working-directory: plugin
         env:
