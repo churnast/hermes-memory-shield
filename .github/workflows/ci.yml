@@ -47,15 +47,18 @@ jobs:
           - name: Hermes Agent 0.21.5
             ref: v2026.9.24
             deps: ""
+            install: pip
             upstream: false
           # The latest release.
           - name: Hermes Agent 0.23.3
             ref: v0.23.3
             deps: "--install-deps"
+            install: lock
             upstream: false
           - name: hermes-agent main
             ref: main
             deps: "--install-deps"
+            install: lock
             upstream: true
     steps:
       - uses: actions/checkout@v7
@@ -65,12 +68,18 @@ jobs:
       - name: Install Hermes Agent
         env:
           HERMES_REF: ${{ matrix.ref }}
+          HERMES_INSTALL: ${{ matrix.install }}
         run: |
           # Whole history and tags, file contents on demand, as the plugin catalog CI checks out Hermes:
           # newer Hermes reads its own version from the release tags and reports "unknown" in a shallow clone.
           git clone --filter=blob:none --branch "$HERMES_REF" https://github.com/NousResearch/hermes-agent.git hermes
-          uv venv --python 3.14 .venv
-          uv pip install --python .venv -e ./hermes
+          if [ "$HERMES_INSTALL" = lock ]; then
+            # Newer Hermes resolves only from its own uv.lock (pins that a plain install cannot satisfy).
+            (cd hermes && UV_PROJECT_ENVIRONMENT="$GITHUB_WORKSPACE/.venv" uv sync --locked --python 3.14)
+          else
+            uv venv --python 3.14 .venv
+            uv pip install --python .venv -e ./hermes
+          fi
       - name: Validate like the plugin catalog
         working-directory: plugin
         env:
