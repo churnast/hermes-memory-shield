@@ -601,6 +601,22 @@ def test_excerpt_is_short_and_names_the_operation():
     assert len(shield.excerpt({"action": "add", "content": "x" * 500})) == shield.EXCERPT_CHARS
 
 
+def test_review_profile_append_only_lets_the_review_add_but_never_change():
+    add = {"action": "add", "target": "user", "content": "Owner seems to prefer short answers"}
+    replace = {"action": "replace", "target": "user", "old_text": "tea", "content": "Prefers coffee"}
+    remove = {"action": "remove", "target": "user", "old_text": "tea"}
+    c = cfg(review_profile="append_only")
+    assert shield.decide("memory", add, c, chat_type="dm", review=True) is None
+    for args in (replace, remove):
+        out = shield.decide("memory", args, c, chat_type="dm", review=True)
+        assert out and out["action"] == "block" and "may only add new facts" in out["message"]
+    # a looser value never gives the review more than adding
+    assert shield.decide("memory", replace, cfg(review_profile="off"), chat_type="dm", review=True)["action"] == "block"
+    # a stricter profile level still wins
+    assert shield.decide("memory", add, cfg(review_profile="append_only", user_profile="read_only"),
+                         chat_type="dm", review=True)["action"] == "block"
+
+
 def test_the_background_review_may_not_touch_the_owner_profile():
     add = {"action": "add", "target": "user", "content": "Owner seems to prefer short answers"}
     replace = {"action": "replace", "target": "user", "old_text": "tea", "content": "Prefers coffee"}

@@ -93,7 +93,7 @@ A blocked call returns a short explanation the model can act on, for example "re
 - **Deletion in disguise.** Replacing an entry with empty or placeholder text ("", "n/a", "[deleted]") counts as removing it.
 - **Side doors.** `write_file`, `patch`, `terminal` and `execute_code` calls that would change `USER.md` or `MEMORY.md` directly are judged like the memory tool itself, as an add, a replace and a remove at once, so the default policy refuses them. For shell and Python code only commands whose target is a memory file or the memory folder count: a redirection, `tee`, `cp`, `mv`, `sed -i` or `open(..., "w")` into the file, `rm`, `mv` or `shutil.rmtree` of the file or the folder. Reading a memory file, copying it elsewhere or redirecting into another file passes. The plugin reads at most 16,384 characters of a `terminal` or `execute_code` call: a longer call that contains the word `memories`, `USER.md` or `MEMORY.md` (any case, quotes ignored) is refused without being read, a longer call that contains none of them passes. Detection is best effort (see Known limitations).
 - **Strangers in groups, and in direct chats.** Memory is read-only in shared chats, except for the people you list in `trusted_users` and the owner-only chats you list in `trusted_chats`. Once `trusted_users` is set, a direct chat with anyone not listed is judged like a shared chat too.
-- **The background review.** Hermes' self-improvement review, a fork that tidies memory and skills after a conversation with nobody watching, may not add to, change or delete your profile; its edits to the agent's own notes follow `agent_notes`, and Hermes itself holds its deletions there for your approval.
+- **The background review.** Hermes' self-improvement review, a fork that tidies memory and skills after a conversation with nobody watching, may not add to, change or delete your profile unless you set `review_profile: append_only`, which lets it add new facts and still never change or delete one; its edits to the agent's own notes follow `agent_notes`, and Hermes itself holds its deletions there for your approval.
 
 ## 💬 /memory-shield commands
 
@@ -190,7 +190,7 @@ Hermes has a built-in switch, `memory.write_approval: true`, that holds every me
 |---|---|---|
 | Scope | every write | per store and per action |
 | Groups and strangers | the same rule everywhere | read-only by default, trusted people and owner-only chats allowed |
-| Background review | every write waits, as elsewhere | may not touch your profile at all; the agent's notes as elsewhere |
+| Background review | every write waits, as elsewhere | may not touch your profile (`review_profile: append_only`: may only add); the agent's notes as elsewhere |
 | Deletion in disguise, file and shell side doors | not covered | covered |
 | Undo | not included | snapshots and `/memory-shield restore` |
 | Log of attempts | not included | `/memory-shield log` |

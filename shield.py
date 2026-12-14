@@ -62,6 +62,7 @@ DEFAULTS = {
     "group_chats": "read_only",      # any shared chat: the stricter of this and the target level
     "scheduled_jobs": "off",         # cron runs: the stricter of this and the target level
     "fact_store": "no_delete",       # target "facts": the holographic provider's fact store
+    "review_profile": "read_only",   # the unattended background review on the owner's profile
     "mode": "block",                 # "approve": Hermes' approval gate; "observe": allow and log
 }
 DEFAULT_SNAPSHOTS = 20
@@ -526,6 +527,9 @@ def _hint(target: str, allowed: Iterable[str], direct_edit: bool = False, contex
     if direct_edit:
         return ("Memory files are changed only through the memory tool, which keeps this policy and a "
                 "snapshot. Do not edit USER.md or MEMORY.md with file or shell tools.")
+    if context == "review" and "add" in allowed:
+        return ("The background review may only add new facts about the owner: never change or remove "
+                "an entry. Add the new fact as a separate entry.")
     if context == "review":
         return ("The background review does not change what the agent knows about the owner. Leave the "
                 "owner's profile as it is.")
@@ -636,7 +640,8 @@ def evaluate(tool_name: str, args: dict[str, Any] | None, get_config: Callable[[
     context = "direct"
     if review and target == "user" and target_level != "off":
         context = "review"
-        allowed = set()
+        # read_only by default; append_only lets the review add new facts, never change or delete
+        allowed &= LEVELS[level(get_config, "review_profile")] & LEVELS["append_only"]
         where += " (in the background review)"
     elif is_shared_chat(chat_type) and not is_trusted_chat(get_config, chat_id, platform):
         context = "shared"
